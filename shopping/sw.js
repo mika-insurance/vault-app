@@ -1,6 +1,6 @@
 'use strict';
 // מטמון קבצי האפליקציה בלבד, כדי שתיפתח גם בלי קליטה. הרשימות עצמן נשמרות במכשיר.
-const CACHE = 'shopping-v1';
+const CACHE = 'shopping-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
