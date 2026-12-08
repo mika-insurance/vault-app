@@ -58,5 +58,5 @@ textarea{width:100%;font:inherit;border-radius:12px;border:1px solid #334155;bac
 .lbl{display:block;color:var(--mut);font-size:14px;margin:10px 4px -2px}
 .sub{color:var(--mut);margin:-6px 0 8px}
 li .info i.sub{font-style:normal;font-size:15px;opacity:.85;overflow:hidden;text-overflow:ellipsis}
-.arrows{display:flex;gap:6px}
-.arrows button{width:48px;padding:8px 0;font-size:18px}
+.grip{font-size:26px;line-height:1;padding:10px 14px;margin:-10px -6px;color:var(--mut);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+li.drag{position:relative;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.6);outline:2px solid var(--acc);opacity:.95}

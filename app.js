@@ -164,21 +164,46 @@ $('v-ok').onclick = async () => {
 // סדר ידני: מה שסודר (ord) קודם, השאר לפי א"ב
 let sorting = false;
 const byOrd = name => (a, b) => ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || name(a).localeCompare(name(b));
-async function moveIn(list, i, d) {
-  const j = i + d; if (j < 0 || j >= list.length) return;
-  [list[i], list[j]] = [list[j], list[i]];
-  list.forEach((x, k) => { x.ord = k; });
-  await saveItems(); renderList();
-}
-function arrows(li, list, i) {
-  const box = document.createElement('div'); box.className = 'arrows';
-  [['▲', -1], ['▼', 1]].forEach(([t, d]) => {
-    const b = document.createElement('button'); b.textContent = t;
-    b.disabled = (d < 0 && i === 0) || (d > 0 && i === list.length - 1);
-    b.onclick = e => { e.stopPropagation(); moveIn(list, i, d); };
-    box.append(b);
+// גרירה: מחזיקים את ☰ וגוררים למעלה/למטה. הקבוצה (תיקיות או רשומות) נשמרת לפי הסדר החדש
+let drag = null;
+function grip(li, list, obj, g) {
+  li.dataset.g = g; li._obj = obj; li._list = list;
+  const h = document.createElement('div'); h.className = 'grip'; h.textContent = '☰'; h.setAttribute('aria-label', 'גרירה');
+  h.addEventListener('pointerdown', e => {
+    e.preventDefault(); h.setPointerCapture(e.pointerId);
+    drag = { li, y: e.clientY, start: e.clientY + scrollY, base: li.offsetTop };
+    li.classList.add('drag'); tick();
   });
-  li.append(box);
+  h.addEventListener('pointermove', e => { if (drag && drag.li === li) { drag.y = e.clientY; follow(); } });
+  const end = () => { if (drag && drag.li === li) dropIt(); };
+  h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  li.append(h);
+}
+function follow() {
+  const { li } = drag, y = drag.y + scrollY;
+  for (;;) {
+    let p = li.previousElementSibling, n = li.nextElementSibling;
+    if (p && p.dataset.g !== li.dataset.g) p = null;
+    if (n && n.dataset.g !== li.dataset.g) n = null;
+    const mid = el => { const r = el.getBoundingClientRect(); return r.top + scrollY + r.height / 2; };
+    if (p && y < mid(p)) li.parentNode.insertBefore(p, li.nextSibling); // מזיזים את השכן, לא את הנגרר (שומר על האחיזה)
+    else if (n && y > mid(n)) li.parentNode.insertBefore(n, li);
+    else break;
+  }
+  li.style.transform = 'translateY(' + (y - drag.start - (li.offsetTop - drag.base)) + 'px)';
+}
+function tick() {
+  if (!drag) return;
+  const v = innerHeight, d = drag.y < 90 ? -10 : drag.y > v - 90 ? 10 : 0;
+  if (d) { scrollBy(0, d); follow(); }
+  requestAnimationFrame(tick);
+}
+async function dropIt() {
+  const { li } = drag; drag = null;
+  li.classList.remove('drag'); li.style.transform = '';
+  const order = [...li.parentNode.children].filter(x => x.dataset.g === li.dataset.g).map(x => x._obj);
+  order.forEach((o, k) => { o.ord = k; });
+  await saveItems(); renderList();
 }
 $('m-sort').onclick = () => { sorting = !sorting; renderList(); };
 function renderList() {
@@ -217,7 +242,7 @@ function renderList() {
       const s = document.createElement('b'); s.textContent = '📁 ' + f.name;
       const u = document.createElement('span'); u.textContent = n + ' רשומות';
       info.append(s, u); li.append(info);
-      if (sorting) arrows(li, fl, fi); else li.onclick = () => { cur = f.id; renderList(); };
+      if (sorting) grip(li, fl, f, 'f'); else li.onclick = () => { cur = f.id; renderList(); };
       ul.append(li);
     });
   }
@@ -232,7 +257,7 @@ function renderList() {
     info.append(s);
     if (it.sub) { const d = document.createElement('i'); d.className = 'sub'; d.dir = 'auto'; d.textContent = it.sub; info.append(d); }
     info.append(u);
-    if (sorting) { li.append(info); arrows(li, shown, ii); ul.append(li); continue; }
+    if (sorting) { li.append(info); grip(li, shown, it, 'r'); ul.append(li); continue; }
     info.onclick = () => openView(it);
     const cp = document.createElement('button'); cp.textContent = 'העתק'; cp.onclick = () => copyPw(it);
     li.append(info, cp); ul.append(li);
