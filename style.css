@@ -55,3 +55,6 @@ textarea{width:100%;font:inherit;border-radius:12px;border:1px solid #334155;bac
 .field .val{white-space:pre-wrap;text-align:start}
 .field button{padding:8px;margin:8px 0 0;background:var(--bg)}
 .review{background:#422006;border-color:var(--warn);color:var(--warn)}
+.lbl{display:block;color:var(--mut);font-size:14px;margin:10px 4px -2px}
+.sub{color:var(--mut);margin:-6px 0 8px}
+li .info i.sub{font-style:normal;font-size:15px;opacity:.85;overflow:hidden;text-overflow:ellipsis}

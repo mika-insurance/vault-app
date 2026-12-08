@@ -195,15 +195,17 @@ function renderList() {
       ul.append(li);
     });
   }
-  const shown = items.filter(i => onlyReview ? i.review : q ? (i.site.toLowerCase().includes(q) || i.user.toLowerCase().includes(q)) : i.folder === cur)
+  const shown = items.filter(i => onlyReview ? i.review : q ? (i.site.toLowerCase().includes(q) || (i.sub || '').toLowerCase().includes(q) || i.user.toLowerCase().includes(q)) : i.folder === cur)
     .sort((a, b) => a.site.localeCompare(b.site));
   if (!shown.length && !ul.children.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = items.length ? (q ? 'לא נמצא' : 'התיקייה ריקה. לחץ על ＋') : 'עדיין אין סיסמאות. לחץ על ＋'; ul.append(li); return; }
   for (const it of shown) {
     const li = document.createElement('li');
     const info = document.createElement('div'); info.className = 'info';
-    const s = document.createElement('b'); s.textContent = (it.review ? '🤖 ' : it.kind === 'photo' ? '📷 ' : '') + it.site;
+    const s = document.createElement('b'); s.textContent = (it.review ? '🤖 ' : it.kind === 'photo' ? '📷 ' : '') + it.site; s.dir = 'auto';
     const u = document.createElement('span'); u.textContent = (it.kind === 'photo' ? (it.imgs || []).length + ' תמונות מוצפנות' : it.user) + ((q || onlyReview) && it.folder ? '  ·  ' + pathOf(it.folder) : '');
-    info.append(s, u); info.onclick = () => openView(it);
+    info.append(s);
+    if (it.sub) { const d = document.createElement('i'); d.className = 'sub'; d.dir = 'auto'; d.textContent = it.sub; info.append(d); }
+    info.append(u); info.onclick = () => openView(it);
     const cp = document.createElement('button'); cp.textContent = 'העתק'; cp.onclick = () => copyPw(it);
     li.append(info, cp); ul.append(li);
   }
@@ -232,7 +234,7 @@ async function backupWarn() {
 async function openView(it) {
   viewing = it; clearImgs(); window.scrollTo(0, 0);
   const photo = it.kind === 'photo';
-  $('v-site').textContent = it.site; $('v-user').textContent = it.user || '—';
+  $('v-site').textContent = it.site; $('v-sub').textContent = it.sub || ''; $('v-sub').hidden = !it.sub; $('v-user').textContent = it.user || '—';
   $('v-folder').textContent = it.folder ? pathOf(it.folder) : 'ללא תיקייה';
   $('v-pw').textContent = '••••••••'; $('v-show').textContent = '👁 הצג סיסמה';
   $('v-textpart').hidden = photo;
@@ -363,11 +365,11 @@ function openEdit(it) {
   $('e-extra').textContent = ''; ((it && it.extra) || []).forEach(x => extraRow(x));
   editing = it || null;
   $('e-title').textContent = it ? 'עריכה' : 'רשומה חדשה';
-  $('e-site').value = it ? it.site : ''; $('e-user').value = it ? it.user : ''; $('e-pw').value = it ? it.pw : '';
+  $('e-site').value = it ? it.site : ''; $('e-sub').value = (it && it.sub) || ''; $('e-user').value = it ? it.user : ''; $('e-pw').value = it ? it.pw : '';
   $('e-pw').type = 'password'; $('e-del').hidden = !it;
   $('e-textpart').hidden = !!(it && it.kind === 'photo');
   $('e-addimg').hidden = !(it && it.kind === 'photo');
-  $('e-site').placeholder = (it && it.kind === 'photo') ? 'שם התמונות' : 'אתר';
+  $('e-site').placeholder = (it && it.kind === 'photo') ? 'שם התמונות' : 'למשל: כניסת אינסטגרם';
   window.scrollTo(0, 0);
   fillFolders($('e-folder'), it ? it.folder : cur);
   show('edit');
@@ -395,13 +397,13 @@ $('e-show').onclick = () => { const p = $('e-pw'); p.type = p.type === 'password
 $('e-gen').onclick = () => { $('e-pw').value = VC.gen(20); $('e-pw').type = 'text'; };
 $('e-cancel').onclick = () => { $('e-pw').value = ''; if (editing) openView(editing); else show('main'); };
 $('e-save').onclick = async () => {
-  const site = $('e-site').value.trim(), user = $('e-user').value.trim(), pw = $('e-pw').value;
+  const site = $('e-site').value.trim(), sub = $('e-sub').value.trim(), user = $('e-user').value.trim(), pw = $('e-pw').value;
   const isPhoto = !!(editing && editing.kind === 'photo'), extra = readExtra();
-  if (!site || (!isPhoto && !pw && !extra.length)) return toast(isPhoto ? 'חסר שם' : 'חסר אתר או סיסמה');
+  if (!site || (!isPhoto && !pw && !extra.length)) return toast(isPhoto ? 'חסר שם' : 'חסר תיאור או סיסמה');
   const folder = $('e-folder').value || null;
-  if (editing && isPhoto) Object.assign(editing, { site, folder, extra });
-  else if (editing) { Object.assign(editing, { site, user, pw, folder, extra }); delete editing.review; }
-  else items.push({ id: crypto.randomUUID(), site, user, pw, folder, extra });
+  if (editing && isPhoto) Object.assign(editing, { site, sub, folder, extra });
+  else if (editing) { Object.assign(editing, { site, sub, user, pw, folder, extra }); delete editing.review; }
+  else items.push({ id: crypto.randomUUID(), site, sub, user, pw, folder, extra });
   cur = folder;
   await saveItems(); $('e-pw').value = ''; $('e-extra').textContent = ''; show('main'); $('m-q').value = ''; renderList(); touch();
 };
