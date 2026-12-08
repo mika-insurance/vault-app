@@ -161,8 +161,32 @@ $('v-ok').onclick = async () => {
   if (following) openView(following); else goBack();
   toast('אומת ונשמר');
 };
+// סדר ידני: מה שסודר (ord) קודם, השאר לפי א"ב
+let sorting = false;
+const byOrd = name => (a, b) => ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || name(a).localeCompare(name(b));
+async function moveIn(list, i, d) {
+  const j = i + d; if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  list.forEach((x, k) => { x.ord = k; });
+  await saveItems(); renderList();
+}
+function arrows(li, list, i) {
+  const box = document.createElement('div'); box.className = 'arrows';
+  [['▲', -1], ['▼', 1]].forEach(([t, d]) => {
+    const b = document.createElement('button'); b.textContent = t;
+    b.disabled = (d < 0 && i === 0) || (d > 0 && i === list.length - 1);
+    b.onclick = e => { e.stopPropagation(); moveIn(list, i, d); };
+    box.append(b);
+  });
+  li.append(box);
+}
+$('m-sort').onclick = () => { sorting = !sorting; renderList(); };
 function renderList() {
   const q = $('m-q').value.trim().toLowerCase();
+  if (q || onlyReview) sorting = false;
+  $('m-sort').hidden = !!q || onlyReview;
+  $('m-sort').textContent = sorting ? '✅ סיום סידור' : '↕️ סידור';
+  $('m-sort').classList.toggle('primary', sorting);
   const ul = $('m-list'); ul.textContent = '';
   const crumb = $('m-crumb'); crumb.textContent = '';
   const inF = !q && !!cur;
@@ -185,27 +209,31 @@ function renderList() {
     crumb.append(b);
   }
   if (!q && !onlyReview) {
-    folders.filter(f => f.parent === cur).sort((a, b) => a.name.localeCompare(b.name)).forEach(f => {
+    const fl = folders.filter(f => f.parent === cur).sort(byOrd(f => f.name));
+    fl.forEach((f, fi) => {
       const li = document.createElement('li'); li.className = 'folder';
       const n = items.filter(i => inside(f.id).includes(i.folder)).length;
       const info = document.createElement('div'); info.className = 'info';
       const s = document.createElement('b'); s.textContent = '📁 ' + f.name;
       const u = document.createElement('span'); u.textContent = n + ' רשומות';
-      info.append(s, u); li.append(info); li.onclick = () => { cur = f.id; renderList(); };
+      info.append(s, u); li.append(info);
+      if (sorting) arrows(li, fl, fi); else li.onclick = () => { cur = f.id; renderList(); };
       ul.append(li);
     });
   }
   const shown = items.filter(i => onlyReview ? i.review : q ? (i.site.toLowerCase().includes(q) || (i.sub || '').toLowerCase().includes(q) || i.user.toLowerCase().includes(q)) : i.folder === cur)
-    .sort((a, b) => a.site.localeCompare(b.site));
+    .sort((q || onlyReview) ? (a, b) => a.site.localeCompare(b.site) : byOrd(i => i.site));
   if (!shown.length && !ul.children.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = items.length ? (q ? 'לא נמצא' : 'התיקייה ריקה. לחץ על ＋') : 'עדיין אין סיסמאות. לחץ על ＋'; ul.append(li); return; }
-  for (const it of shown) {
+  for (const [ii, it] of shown.entries()) {
     const li = document.createElement('li');
     const info = document.createElement('div'); info.className = 'info';
     const s = document.createElement('b'); s.textContent = (it.review ? '🤖 ' : it.kind === 'photo' ? '📷 ' : '') + it.site; s.dir = 'auto';
     const u = document.createElement('span'); u.textContent = (it.kind === 'photo' ? (it.imgs || []).length + ' תמונות מוצפנות' : it.user) + ((q || onlyReview) && it.folder ? '  ·  ' + pathOf(it.folder) : '');
     info.append(s);
     if (it.sub) { const d = document.createElement('i'); d.className = 'sub'; d.dir = 'auto'; d.textContent = it.sub; info.append(d); }
-    info.append(u); info.onclick = () => openView(it);
+    info.append(u);
+    if (sorting) { li.append(info); arrows(li, shown, ii); ul.append(li); continue; }
+    info.onclick = () => openView(it);
     const cp = document.createElement('button'); cp.textContent = 'העתק'; cp.onclick = () => copyPw(it);
     li.append(info, cp); ul.append(li);
   }
