@@ -219,7 +219,7 @@ async function dropIt() {
   const { li } = drag; drag = null;
   li.classList.remove('drag'); li.style.transform = '';
   const order = [...li.parentNode.children].filter(x => x.dataset.g === li.dataset.g).map(x => x._obj);
-  order.forEach((o, k) => { o.ord = k; });
+  order.forEach((o, k) => { o.pos = k; });
   await saveItems(); renderList();
 }
 let picked = null;
@@ -229,7 +229,7 @@ function pickOrPlace(li) {
   if (picked === li._obj || !list.includes(picked)) { picked = null; renderList(); return; }
   const from = list.indexOf(picked), to = list.indexOf(li._obj);
   list.splice(from, 1); list.splice(to, 0, picked); picked = null;
-  list.forEach((o, k) => { o.ord = k; });
+  list.forEach((o, k) => { o.pos = k; });
   saveItems().then(renderList);
 }
 $('m-sort').onclick = () => { sorting = !sorting; picked = null; renderList(); };
@@ -261,31 +261,36 @@ function renderList() {
     b.onclick = () => { const f = folders.find(x => x.id === cur); cur = f ? f.parent : null; renderList(); };
     crumb.append(b);
   }
+  // תיקיות ורשומות ברשימה אחת: סדר ידני (pos) קודם; בלי סדר ידני: תיקיות ואז רשומות, כמו פעם
+  const isF = o => !('site' in o), nm = o => isF(o) ? o.name : o.site;
+  let list;
   if (!q && !onlyReview) {
-    const fl = folders.filter(f => f.parent === cur).sort(byOrd(f => f.name));
-    fl.forEach((f, fi) => {
-      const li = document.createElement('li'); li.className = 'folder';
-      const n = items.filter(i => inside(f.id).includes(i.folder)).length;
-      const info = document.createElement('div'); info.className = 'info';
-      const s = document.createElement('b'); s.textContent = '📁 ' + f.name;
-      const u = document.createElement('span'); u.textContent = n + ' רשומות';
-      info.append(s, u); li.append(info);
-      if (sorting) grip(li, fl, f, 'f'); else li.onclick = () => { cur = f.id; renderList(); };
-      ul.append(li);
-    });
+    list = [...folders.filter(f => f.parent === cur), ...items.filter(i => i.folder === cur)].sort((a, b) =>
+      ((a.pos ?? 1e9) - (b.pos ?? 1e9)) || (isF(b) - isF(a)) || ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || nm(a).localeCompare(nm(b)));
+  } else {
+    list = items.filter(i => onlyReview ? i.review : (i.site.toLowerCase().includes(q) || (i.sub || '').toLowerCase().includes(q) || i.user.toLowerCase().includes(q)))
+      .sort((a, b) => a.site.localeCompare(b.site));
   }
-  const shown = items.filter(i => onlyReview ? i.review : q ? (i.site.toLowerCase().includes(q) || (i.sub || '').toLowerCase().includes(q) || i.user.toLowerCase().includes(q)) : i.folder === cur)
-    .sort((q || onlyReview) ? (a, b) => a.site.localeCompare(b.site) : byOrd(i => i.site));
-  if (!shown.length && !ul.children.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = items.length ? (q ? 'לא נמצא' : 'התיקייה ריקה. לחץ על ＋') : 'עדיין אין סיסמאות. לחץ על ＋'; ul.append(li); return; }
-  for (const [ii, it] of shown.entries()) {
+  if (!list.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = items.length ? (q ? 'לא נמצא' : 'התיקייה ריקה. לחץ על ＋') : 'עדיין אין סיסמאות. לחץ על ＋'; ul.append(li); return; }
+  for (const o of list) {
     const li = document.createElement('li');
     const info = document.createElement('div'); info.className = 'info';
+    if (isF(o)) {
+      li.className = 'folder';
+      const n = items.filter(i => inside(o.id).includes(i.folder)).length;
+      const s = document.createElement('b'); s.textContent = '📁 ' + o.name;
+      const u = document.createElement('span'); u.textContent = n + ' רשומות';
+      info.append(s, u); li.append(info);
+      if (sorting) grip(li, list, o, 'x'); else li.onclick = () => { cur = o.id; renderList(); };
+      ul.append(li); continue;
+    }
+    const it = o;
     const s = document.createElement('b'); s.textContent = (it.review ? '🤖 ' : it.kind === 'photo' ? '📷 ' : '') + it.site; s.dir = 'auto';
     const u = document.createElement('span'); u.textContent = (it.kind === 'photo' ? (it.imgs || []).length + ' תמונות מוצפנות' : it.user) + ((q || onlyReview) && it.folder ? '  ·  ' + pathOf(it.folder) : '');
     info.append(s);
     if (it.sub) { const d = document.createElement('i'); d.className = 'sub'; d.dir = 'auto'; d.textContent = it.sub; info.append(d); }
     info.append(u);
-    if (sorting) { li.append(info); grip(li, shown, it, 'r'); ul.append(li); continue; }
+    if (sorting) { li.append(info); grip(li, list, it, 'x'); ul.append(li); continue; }
     info.onclick = () => openView(it);
     const cp = document.createElement('button'); cp.textContent = 'העתק'; cp.onclick = () => copyPw(it);
     li.append(info, cp); ul.append(li);
@@ -556,7 +561,7 @@ $('t-face').onclick = async () => {
 };
 
 // ---- הפעלה ----
-const APP_V = 21;
+const APP_V = 22;
 $('t-ver').textContent = 'גרסה ' + APP_V;
 async function initLock() {
   const hasFace = !!(vault && vault.wrapPrf && await kv.get('credId'));

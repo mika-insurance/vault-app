@@ -62,3 +62,4 @@ li .info i.sub{font-style:normal;font-size:15px;opacity:.85;overflow:hidden;text
 li.drag{position:relative;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.6);outline:2px solid var(--acc);opacity:.95}
 ul.sorting li{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 li.picked{outline:2px solid var(--warn);background:#422006}
+ul.sorting li{cursor:pointer}
