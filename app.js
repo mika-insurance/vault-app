@@ -169,14 +169,17 @@ let drag = null;
 function grip(li, list, obj, g) {
   li.dataset.g = g; li._obj = obj; li._list = list;
   const h = document.createElement('div'); h.className = 'grip'; h.textContent = '☰'; h.setAttribute('aria-label', 'גרירה');
-  h.addEventListener('pointerdown', e => {
-    e.preventDefault(); h.setPointerCapture(e.pointerId);
-    drag = { li, y: e.clientY, start: e.clientY + scrollY, base: li.offsetTop };
-    li.classList.add('drag'); tick();
-  });
-  h.addEventListener('pointermove', e => { if (drag && drag.li === li) { drag.y = e.clientY; follow(); } });
+  // באייפון: אירועי מגע עם preventDefault, אחרת הספארי פותח גרירה משלו ומבטל את שלנו
+  const start = y => { drag = { li, y, start: y + scrollY, base: li.offsetTop }; li.classList.add('drag'); tick(); };
+  const move = y => { if (drag && drag.li === li) { drag.y = y; follow(); } };
   const end = () => { if (drag && drag.li === li) dropIt(); };
-  h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  h.addEventListener('touchstart', e => { e.preventDefault(); start(e.touches[0].clientY); }, { passive: false });
+  h.addEventListener('touchmove', e => { e.preventDefault(); move(e.touches[0].clientY); }, { passive: false });
+  h.addEventListener('touchend', end); h.addEventListener('touchcancel', end);
+  // עכבר (מחשב)
+  h.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; e.preventDefault(); h.setPointerCapture(e.pointerId); start(e.clientY); });
+  h.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') move(e.clientY); });
+  h.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') end(); });
   li.append(h);
 }
 function follow() {
@@ -212,6 +215,7 @@ function renderList() {
   $('m-sort').hidden = !!q || onlyReview;
   $('m-sort').textContent = sorting ? '✅ סיום סידור' : '↕️ סידור';
   $('m-sort').classList.toggle('primary', sorting);
+  $('m-list').classList.toggle('sorting', sorting);
   const ul = $('m-list'); ul.textContent = '';
   const crumb = $('m-crumb'); crumb.textContent = '';
   const inF = !q && !!cur;
