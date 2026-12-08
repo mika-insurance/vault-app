@@ -66,6 +66,7 @@ function touch() { clearTimeout(idleT); if (dk) idleT = setTimeout(lock, IDLE_MS
 ['click', 'keydown', 'touchstart'].forEach(e => document.addEventListener(e, touch, { passive: true }));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && dk && !picking) lock();
+  else if (!document.hidden && !dk && vault && !$('v-lock').hidden) initLock();
   else if (!document.hidden && picking) setTimeout(() => { picking = false; touch(); }, 8000);
 });
 window.addEventListener('pagehide', () => { if (dk && !picking) lock(); });
@@ -131,7 +132,9 @@ async function tryUnlockPw() {
 $('l-go').onclick = tryUnlockPw;
 $('l-pw').onkeydown = e => { if (e.key === 'Enter') tryUnlockPw(); };
 
-async function tryFace() {
+let faceBusy = false;
+async function tryFace(auto) {
+  if (faceBusy || dk) return; faceBusy = true; $('l-err').textContent = '';
   try {
     const credId = await kv.get('credId');
     const salt = await kv.get('prfSalt');
@@ -145,9 +148,14 @@ async function tryFace() {
     dk = await VC.unlockPrf(vault, r.results.first);
     load(await VC.readItems(vault, dk));
     enter();
-  } catch (_) { dk = null; $('l-err').textContent = 'Face ID לא הצליח. אפשר עם סיסמה.'; }
+  } catch (_) {
+    dk = null;
+    $('l-err').textContent = auto ? 'נגיעה בכל מקום במסך פותחת עם Face ID' : 'Face ID לא הצליח. אפשר עם סיסמה.';
+  } finally { faceBusy = false; }
 }
-$('l-face').onclick = tryFace;
+$('l-face').onclick = () => tryFace(false);
+// נגיעה בכל מקום במסך הנעילה (חוץ משדה הסיסמה וכפתור הפתיחה בסיסמה) מפעילה Face ID
+$('v-lock').addEventListener('click', e => { if (!$('l-face').hidden && !e.target.closest('#l-pw, #l-go, #l-face')) tryFace(false); });
 
 // ---- מסך ראשי ----
 function enter() { cur = null; show('main'); renderList(); backupWarn(); touch(); if (needSave) { needSave = false; saveItems(); } }
@@ -166,8 +174,14 @@ let sorting = false;
 const byOrd = name => (a, b) => ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || name(a).localeCompare(name(b));
 // גרירה: מחזיקים את ☰ וגוררים למעלה/למטה. הקבוצה (תיקיות או רשומות) נשמרת לפי הסדר החדש
 let drag = null;
+// מעקב אחרי האצבע גם כשהיא יוצאת מהידית (פעם אחת לכל האפליקציה)
+document.addEventListener('touchmove', e => { if (drag) { e.preventDefault(); drag.y = e.touches[0].clientY; follow(); } }, { passive: false });
+document.addEventListener('touchend', () => { if (drag) dropIt(); });
+document.addEventListener('touchcancel', () => { if (drag) dropIt(); });
 function grip(li, list, obj, g) {
   li.dataset.g = g; li._obj = obj; li._list = list;
+  if (picked === obj) li.classList.add('picked');
+  li.addEventListener('click', e => { if (!e.target.closest('.grip')) pickOrPlace(li); });
   const h = document.createElement('div'); h.className = 'grip'; h.textContent = '☰'; h.setAttribute('aria-label', 'גרירה');
   // באייפון: אירועי מגע עם preventDefault, אחרת הספארי פותח גרירה משלו ומבטל את שלנו
   const start = y => { drag = { li, y, start: y + scrollY, base: li.offsetTop }; li.classList.add('drag'); tick(); };
@@ -208,7 +222,17 @@ async function dropIt() {
   order.forEach((o, k) => { o.ord = k; });
   await saveItems(); renderList();
 }
-$('m-sort').onclick = () => { sorting = !sorting; renderList(); };
+let picked = null;
+function pickOrPlace(li) {
+  if (!picked) { picked = li._obj; li.classList.add('picked'); toast('עכשיו לחץ על המקום שאליו להעביר'); return; }
+  const g = li.dataset.g, list = li._list;
+  if (picked === li._obj || !list.includes(picked)) { picked = null; renderList(); return; }
+  const from = list.indexOf(picked), to = list.indexOf(li._obj);
+  list.splice(from, 1); list.splice(to, 0, picked); picked = null;
+  list.forEach((o, k) => { o.ord = k; });
+  saveItems().then(renderList);
+}
+$('m-sort').onclick = () => { sorting = !sorting; picked = null; renderList(); };
 function renderList() {
   const q = $('m-q').value.trim().toLowerCase();
   if (q || onlyReview) sorting = false;
@@ -532,10 +556,12 @@ $('t-face').onclick = async () => {
 };
 
 // ---- הפעלה ----
+const APP_V = 21;
+$('t-ver').textContent = 'גרסה ' + APP_V;
 async function initLock() {
   const hasFace = !!(vault && vault.wrapPrf && await kv.get('credId'));
   $('l-face').hidden = !hasFace;
-  if (hasFace && !document.hidden) setTimeout(tryFace, 300);
+  if (hasFace && !document.hidden) setTimeout(() => tryFace(true), 300);
 }
 (async () => {
   vault = (await kv.get('vault')) || null;
