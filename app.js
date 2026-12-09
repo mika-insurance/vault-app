@@ -42,9 +42,9 @@ function clearImgs() { imgUrls.forEach(u => URL.revokeObjectURL(u)); imgUrls = [
 
 function show(v) { views.forEach(n => $('v-' + n).hidden = n !== v); }
 // חלון דו-שיח פנימי (prompt/confirm של הדפדפן נחסמים באפליקציה מותקנת באייפון)
-function dialog(msg, { input = false, value = '', ok = 'אישור', no = 'ביטול' } = {}) {
+function dialog(msg, { input = false, value = '', ok = 'אישור', no = 'ביטול', danger = false } = {}) {
   return new Promise(res => {
-    $('d-msg').textContent = msg; $('d-ok').textContent = ok; $('d-no').textContent = no;
+    $('d-msg').textContent = msg; $('d-ok').textContent = ok; $('d-ok').className = danger ? 'danger' : 'primary'; $('d-no').textContent = no;
     const i = $('d-in'); i.hidden = !input; i.value = value; $('dlg').hidden = false;
     if (input) setTimeout(() => i.focus(), 50);
     const done = v => { $('dlg').hidden = true; $('d-ok').onclick = $('d-no').onclick = null; res(v); };
@@ -519,13 +519,16 @@ $('e-save').onclick = async () => {
   cur = folder;
   await saveItems(); $('e-pw').value = ''; $('e-extra').textContent = ''; show('main'); $('m-q').value = ''; renderList(); touch();
 };
-$('e-del').onclick = async () => {
-  if (!editing || !(await dialog('למחוק את הרשומה?'))) return;
-  const gone = editing; items = items.filter(i => i !== gone);
+async function delRecord(gone) {
+  if (!gone || !(await dialog('למחוק את "' + gone.site + '"? אי אפשר לבטל את המחיקה.', { ok: 'כן, למחוק', no: 'לא', danger: true }))) return;
+  items = items.filter(i => i !== gone);
   // תמונה יכולה להיות משותפת לכמה רשומות או להמתין בתור: מוחקים רק אם אין לה שימוש אחר
   for (const id of gone.imgs || []) if (!items.some(i => (i.imgs || []).includes(id)) && !queue.some(q => q.imgId === id)) await kv.del('img:' + id);
-  await saveItems(); $('e-pw').value = ''; show('main'); renderList();
-};
+  editing = null; viewing = null; $('e-pw').value = ''; $('v-pw').textContent = ''; clearImgs();
+  await saveItems(); show('main'); renderList(); toast('נמחק');
+}
+$('e-del').onclick = () => delRecord(editing);
+$('v-del').onclick = () => delRecord(viewing);
 
 // ---- הגדרות: גיבוי ו-Face ID ----
 $('t-exp').onclick = async () => {
@@ -587,7 +590,7 @@ $('t-face').onclick = async () => {
 };
 
 // ---- הפעלה ----
-const APP_V = 23;
+const APP_V = 24;
 $('t-ver').textContent = 'גרסה ' + APP_V;
 async function initLock() {
   const hasFace = !!(vault && vault.wrapPrf && await kv.get('credId'));
