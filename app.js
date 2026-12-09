@@ -77,6 +77,24 @@ async function saveItems() { await VC.writeItems(vault, dk, { folders, items, qu
 // ---- בחירת תיקייה מרשימה. מחזיר מזהה, null (ללא תיקייה) או undefined (ביטול) ----
 let pickDone = null;
 function closePick(v) { const d = pickDone; pickDone = null; $('pick').hidden = true; $('k-list').textContent = ''; if (d) d(v); }
+const COLORS = [["", "רגיל"], ["g", "ירוק"], ["y", "צהוב"], ["o", "כתום"], ["r", "אדום"], ["p", "סגול"], ["k", "ורוד"]];
+function colorBtn(k, label, on) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "sw" + (k ? " c-" + k : "") + (on ? " on" : "");
+  b.textContent = (on ? "✓ " : "") + label; return b;
+}
+function pickColor(msg, current) {
+  closePick();
+  return new Promise(res => {
+    pickDone = res; $("k-msg").textContent = msg;
+    for (const [k, n] of COLORS) { const b = colorBtn(k, n, k === (current || "")); b.onclick = () => closePick(k); $("k-list").append(b); }
+    $("pick").hidden = false;
+  });
+}
+let eColor = "";
+function drawColors() {
+  const box = $("e-color"); box.textContent = "";
+  for (const [k, n] of COLORS) { const b = colorBtn(k, n, k === eColor); b.onclick = () => { eColor = k; drawColors(); }; box.append(b); }
+}
 function pickFolder(msg, current) {
   closePick();
   return new Promise(res => {
@@ -243,7 +261,7 @@ function renderList() {
   const ul = $('m-list'); ul.textContent = '';
   const crumb = $('m-crumb'); crumb.textContent = '';
   const inF = !q && !!cur;
-  $('m-renf').hidden = $('m-delf').hidden = !inF;
+  $('m-renf').hidden = $('m-delf').hidden = $('m-colf').hidden = !inF;
   $('m-newf').hidden = !!q;
   $('m-resume').hidden = !queue.length;
   $('m-resume').textContent = '▶ המשך קריאת תמונות (נשארו ' + queue.length + ')';
@@ -254,7 +272,7 @@ function renderList() {
   const photos = window.ocrPhotos && !q && !onlyReview ? ocrPhotos().reduce((s, p) => s + (p.imgs || []).length, 0) : 0;
   $('m-auto').hidden = !photos;
   $('m-auto').textContent = '⚡ קריאה אוטומטית של ' + photos + ' תמונות ' + (cur ? 'בתיקייה' : 'בכספת');
-  if (onlyReview) $('m-newf').hidden = $('m-renf').hidden = $('m-delf').hidden = true;
+  if (onlyReview) $('m-newf').hidden = $('m-renf').hidden = $('m-delf').hidden = $('m-colf').hidden = true;
   if (inF && !onlyReview) {
     const b = document.createElement('button'); b.className = 'crumbbtn';
     b.textContent = '→ ' + pathOf(cur) + ' (חזרה)';
@@ -274,9 +292,10 @@ function renderList() {
   if (!list.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = items.length ? (q ? 'לא נמצא' : 'התיקייה ריקה. לחץ על ＋') : 'עדיין אין סיסמאות. לחץ על ＋'; ul.append(li); return; }
   for (const o of list) {
     const li = document.createElement('li');
+    if (o.color) li.classList.add('c-' + o.color);
     const info = document.createElement('div'); info.className = 'info';
     if (isF(o)) {
-      li.className = 'folder';
+      li.classList.add('folder');
       const n = items.filter(i => inside(o.id).includes(i.folder)).length;
       const s = document.createElement('b'); s.textContent = '📁 ' + o.name;
       const u = document.createElement('span'); u.textContent = n + ' רשומות';
@@ -457,6 +476,7 @@ function openEdit(it) {
   $('e-addimg').hidden = !(it && it.kind === 'photo');
   $('e-site').placeholder = (it && it.kind === 'photo') ? 'שם התמונות' : 'למשל: כניסת אינסטגרם';
   window.scrollTo(0, 0);
+  eColor = (it && it.color) || ''; drawColors();
   fillFolders($('e-folder'), it ? it.folder : cur);
   show('edit');
 }
@@ -470,6 +490,12 @@ $('m-renf').onclick = async () => {
   const f = folders.find(x => x.id === cur); if (!f) return;
   const name = await dialog('שם חדש לתיקייה', { input: true, value: f.name }); if (!name) return;
   f.name = name; await saveItems(); renderList();
+};
+$('m-colf').onclick = async () => {
+  const f = folders.find(x => x.id === cur); if (!f) return;
+  const k = await pickColor('צבע לתיקייה "' + f.name + '"', f.color); if (k === undefined) return;
+  if (k) f.color = k; else delete f.color;
+  await saveItems(); renderList();
 };
 $('m-delf').onclick = async () => {
   const f = folders.find(x => x.id === cur); if (!f) return;
@@ -486,10 +512,10 @@ $('e-save').onclick = async () => {
   const site = $('e-site').value.trim(), sub = $('e-sub').value.trim(), user = $('e-user').value.trim(), pw = $('e-pw').value;
   const isPhoto = !!(editing && editing.kind === 'photo'), extra = readExtra();
   if (!site || (!isPhoto && !pw && !extra.length)) return toast(isPhoto ? 'חסר שם' : 'חסר תיאור או סיסמה');
-  const folder = $('e-folder').value || null;
-  if (editing && isPhoto) Object.assign(editing, { site, sub, folder, extra });
-  else if (editing) { Object.assign(editing, { site, sub, user, pw, folder, extra }); delete editing.review; }
-  else items.push({ id: crypto.randomUUID(), site, sub, user, pw, folder, extra });
+  const folder = $('e-folder').value || null, color = eColor;
+  if (editing && isPhoto) Object.assign(editing, { site, sub, folder, extra, color });
+  else if (editing) { Object.assign(editing, { site, sub, user, pw, folder, extra, color }); delete editing.review; }
+  else items.push({ id: crypto.randomUUID(), site, sub, user, pw, folder, extra, color });
   cur = folder;
   await saveItems(); $('e-pw').value = ''; $('e-extra').textContent = ''; show('main'); $('m-q').value = ''; renderList(); touch();
 };
@@ -561,7 +587,7 @@ $('t-face').onclick = async () => {
 };
 
 // ---- הפעלה ----
-const APP_V = 22;
+const APP_V = 23;
 $('t-ver').textContent = 'גרסה ' + APP_V;
 async function initLock() {
   const hasFace = !!(vault && vault.wrapPrf && await kv.get('credId'));
