@@ -71,3 +71,4 @@ li[class*="c-"] .info span{color:#f1f5f9;opacity:.85}li[class*="c-"] button{back
 .folderline{display:inline-block;background:var(--card);border:1px solid #334155;border-radius:10px;padding:6px 12px;margin:0 0 8px}
 .okbox{background:#14532d;color:#fff;border:2px solid #22c55e;padding:12px;border-radius:12px;font-weight:700;text-align:center;margin:0 0 8px}
 .okbox.flash{animation:okflash 1.2s ease-out}@keyframes okflash{0%{transform:scale(1.06);background:#16a34a}100%{transform:none;background:#14532d}}
+#pick button.newf{background:var(--acc);border-color:var(--acc);font-weight:700}

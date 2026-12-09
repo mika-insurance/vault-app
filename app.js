@@ -99,6 +99,15 @@ function pickFolder(msg, current) {
   closePick();
   return new Promise(res => {
     pickDone = res; $('k-msg').textContent = msg;
+    const nb = document.createElement('button'); nb.className = 'newf'; nb.textContent = '➕ תיקייה חדשה';
+    nb.onclick = async () => {
+      const done = pickDone; pickDone = null; $('pick').hidden = true; $('k-list').textContent = '';
+      const name = await dialog('שם התיקייה החדשה', { input: true });
+      if (!name || !dk) return done(undefined);
+      const f = { id: crypto.randomUUID(), name, parent: null }; folders.push(f); await saveItems();
+      done(f.id);
+    };
+    $('k-list').append(nb);
     const list = [{ id: null, p: 'ללא תיקייה' }].concat(folders.map(f => ({ id: f.id, p: pathOf(f.id) })).sort((a, b) => a.p.localeCompare(b.p)));
     for (const f of list) {
       const b = document.createElement('button');
@@ -593,7 +602,7 @@ $('t-face').onclick = async () => {
 };
 
 // ---- הפעלה ----
-const APP_V = 25;
+const APP_V = 26;
 $('t-ver').textContent = 'גרסה ' + APP_V;
 async function initLock() {
   const hasFace = !!(vault && vault.wrapPrf && await kv.get('credId'));
