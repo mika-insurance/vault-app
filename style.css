@@ -68,3 +68,6 @@ ul.sorting li{cursor:pointer}
 .c-g{background:#15803d!important;border-color:#15803d}.c-y{background:#a16207!important;border-color:#a16207}.c-o{background:#c2410c!important;border-color:#c2410c}
 .c-r{background:#b91c1c!important;border-color:#b91c1c}.c-p{background:#7e22ce!important;border-color:#7e22ce}.c-k{background:#be185d!important;border-color:#be185d}
 li[class*="c-"] .info span{color:#f1f5f9;opacity:.85}li[class*="c-"] button{background:rgba(0,0,0,.25);border-color:transparent}
+.folderline{display:inline-block;background:var(--card);border:1px solid #334155;border-radius:10px;padding:6px 12px;margin:0 0 8px}
+.okbox{background:#14532d;color:#fff;border:2px solid #22c55e;padding:12px;border-radius:12px;font-weight:700;text-align:center;margin:0 0 8px}
+.okbox.flash{animation:okflash 1.2s ease-out}@keyframes okflash{0%{transform:scale(1.06);background:#16a34a}100%{transform:none;background:#14532d}}

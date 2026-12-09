@@ -336,11 +336,12 @@ async function backupWarn() {
 }
 
 // ---- צפייה (בלי אפשרות לשנות או למחוק) ----
+const folderLine = f => f ? '📁 בתיקייה: ' + pathOf(f) : '📁 ללא תיקייה';
 async function openView(it) {
   viewing = it; clearImgs(); window.scrollTo(0, 0);
   const photo = it.kind === 'photo';
   $('v-site').textContent = it.site; $('v-sub').textContent = it.sub || ''; $('v-sub').hidden = !it.sub; $('v-user').textContent = it.user || '—';
-  $('v-folder').textContent = it.folder ? pathOf(it.folder) : 'ללא תיקייה';
+  $('v-folder').textContent = folderLine(it.folder); $('v-moved').hidden = true;
   $('v-pw').textContent = '••••••••'; $('v-show').textContent = '👁 הצג סיסמה';
   $('v-textpart').hidden = photo;
   $('v-ocrbtn').hidden = !photo;
@@ -370,8 +371,10 @@ $('v-move').onclick = async () => {
   const folder = await pickFolder('לאיזו תיקייה להעביר?', it.folder);
   if (folder === undefined || !dk || folder === (it.folder || null)) return;
   it.folder = folder; cur = folder; await saveItems();
-  $('v-folder').textContent = folder ? pathOf(folder) : 'ללא תיקייה';
-  toast('הועבר אל: ' + $('v-folder').textContent);
+  $('v-folder').textContent = folderLine(folder);
+  const m = $('v-moved'); m.textContent = folder ? '✅ הועבר לתיקייה "' + pathOf(folder) + '"' : '✅ הוצא מהתיקייה';
+  m.hidden = false; m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 // ---- צילום דף ושמירה כתמונה מוצפנת ----
 // בזמן שהמצלמה או הגלריה פתוחות האפליקציה יוצאת לרקע: לא נועלים אז, ומחדשים את הטיימר בחזרה
@@ -590,7 +593,7 @@ $('t-face').onclick = async () => {
 };
 
 // ---- הפעלה ----
-const APP_V = 24;
+const APP_V = 25;
 $('t-ver').textContent = 'גרסה ' + APP_V;
 async function initLock() {
   const hasFace = !!(vault && vault.wrapPrf && await kv.get('credId'));
